@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact Us – Demo</title>
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --ink:#1b2333; --muted:#5d6985; --brand:#1f6feb; --ok:#127a3d; --err:#b42318; --line:#d9deea; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); display:flex; min-height:100vh; align-items:center; justify-content:center; padding:16px; }
+  .card { background:var(--card); width:100%; max-width:440px; border-radius:14px; padding:28px; box-shadow:0 8px 30px rgba(20,30,60,.10); }
+  h1 { margin:0 0 4px; font-size:22px; }
+  p.sub { margin:0 0 20px; color:var(--muted); font-size:14px; }
+  label { display:block; font-size:13px; font-weight:600; margin:14px 0 6px; }
+  input, textarea { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:8px; font:inherit; background:#fff; color:var(--ink); }
+  input:focus, textarea:focus { outline:2px solid var(--brand); outline-offset:1px; border-color:var(--brand); }
+  textarea { min-height:96px; resize:vertical; }
+  button { margin-top:20px; width:100%; padding:12px; border:0; border-radius:8px; background:var(--brand); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  #result { margin-top:16px; padding:12px; border-radius:8px; font-size:14px; display:none; }
+  #result.ok { display:block; background:#e8f6ee; color:var(--ok); }
+  #result.err { display:block; background:#fdecea; color:var(--err); }
+  .note { margin-top:18px; font-size:12px; color:var(--muted); text-align:center; }
+</style>
+</head>
+<body>
+  <main class="card">
+    <h1>Contact Us</h1>
+    <p class="sub">Send us your details and we will get back to you soon.</p>
+
+    <form id="leadForm" novalidate>
+      <label for="name">Name</label>
+      <input id="name" name="name" type="text" placeholder="Your name" autocomplete="name">
+
+      <label for="contact">Phone or email</label>
+      <input id="contact" name="contact" type="text" placeholder="03xx xxxxxxx" autocomplete="off">
+
+      <label for="message">Message</label>
+      <textarea id="message" name="message" placeholder="How can we help?"></textarea>
+
+      <button id="btn" type="submit">Send message</button>
+    </form>
+
+    <div id="result" role="status" aria-live="polite"></div>
+    <p class="note">Demo form – sends data to a local n8n workflow.</p>
+  </main>
+
+<script>
+  // Production URL of the n8n webhook (workflow must be Active)
+  const WEBHOOK_URL = "http://localhost:5678/webhook/lead-intake";
+
+  const form = document.getElementById("leadForm");
+  const btn = document.getElementById("btn");
+  const result = document.getElementById("result");
+
+  function show(type, text) {
+    result.className = type;
+    result.textContent = text;
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    result.className = "";
+    btn.disabled = true;
+    btn.textContent = "Sending...";
+
+    const payload = {
+      name: form.name.value.trim(),
+      contact: form.contact.value.trim(),
+      message: form.message.value.trim()
+    };
+
+    try {
+      const res = await fetch(WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      let data = {};
+      try { data = await res.json(); } catch (_) {}
+
+      if (res.ok) {
+        show("ok", data.message || "Thank you! Your message has been received.");
+        form.reset();
+      } else {
+        show("err", data.message || "Something went wrong. Please check your details.");
+      }
+    } catch (err) {
+      show("err", "Could not reach the server. Is n8n running and the workflow active?");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Send message";
+    }
+  });
+</script>
+</body>
+</html>
